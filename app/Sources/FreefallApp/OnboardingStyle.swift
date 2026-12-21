@@ -217,25 +217,27 @@ struct OBSegments<V: Hashable>: View {
     var enabled = true
 
     var body: some View {
-        HStack(spacing: 4) {
-            ForEach(options.indices, id: \.self) { i in
-                let o = options[i]
-                let on = o.value == selection
-                Button { selection = o.value } label: {
-                    HStack(spacing: 5) {
-                        if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
-                        Text(o.title).font(.system(.callout, weight: on ? .semibold : .regular))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 4) {
+                ForEach(options.indices, id: \.self) { i in
+                    let o = options[i]
+                    let on = o.value == selection
+                    Button { selection = o.value } label: {
+                        HStack(spacing: 5) {
+                            if on { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).accessibilityHidden(true) }
+                            Text(o.title).font(.system(.callout, weight: on ? .semibold : .regular))
+                        }
+                        .foregroundStyle(on ? OB.actionText : OB.ink)
+                        .padding(.horizontal, 12).frame(minHeight: 30)
+                        .background(Capsule().fill(on ? OB.action : OB.surface))
+                        .overlay(Capsule().stroke(on ? Color.clear : OB.line, lineWidth: 1))
+                        .contentShape(Capsule())
                     }
-                    .foregroundStyle(on ? OB.actionText : OB.ink)
-                    .padding(.horizontal, 12).frame(minHeight: 30)
-                    .background(Capsule().fill(on ? OB.action : OB.surface))
-                    .overlay(Capsule().stroke(on ? Color.clear : OB.line, lineWidth: 1))
-                    .contentShape(Capsule())
+                    .buttonStyle(.plain)
+                    .obControl("\(label): \(o.title)", hint: "Choose \(o.title) for \(label.lowercased())",
+                               value: on ? "Selected" : "Not selected")
+                    .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
                 }
-                .buttonStyle(.plain)
-                .obControl("\(label): \(o.title)", hint: "Choose \(o.title) for \(label.lowercased())",
-                           value: on ? "Selected" : "Not selected")
-                .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             }
         }
         .disabled(!enabled)

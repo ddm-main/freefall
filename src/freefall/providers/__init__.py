@@ -25,6 +25,7 @@ VENDORS: dict[str, str] = {
     "gemini-computer-use": "gemini_computer_use",
     "openrouter": "openrouter",
     "deepseek": "deepseek",
+    "nvidia": "nvidia",
     "vercel": "vercel",
     "openai-compatible": "openai_compatible",
     "ollama": "openai_compatible",
