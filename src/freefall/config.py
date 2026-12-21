@@ -310,18 +310,35 @@ class Config:
     provider_note: str = field(default="", repr=False, compare=False)
 
     # ---- secrets (never stored, read from env at call time) ----
+    def _key_from_file(self, name: str) -> str | None:
+        if os.environ.get("FREEFALL_APP_KEYS") is not None:
+            return None
+        if not name or not all(ch.isupper() or ch.isdigit() or ch == "_" for ch in name):
+            return None
+        keys_dir = Path(os.environ.get("FREEFALL_KEYS_DIR") or (Path(__file__).resolve().parents[2] / "keys"))
+        path = keys_dir / name
+        try:
+            if not path.is_file():
+                return None
+            text = path.read_text(encoding="utf-8").strip()
+            return text or None
+        except OSError:
+            return None
+
     def api_key(self, vendor: str) -> str | None:
         for name in self.key_envs.get(vendor, []):
-            value = os.environ.get(name)
+            value = os.environ.get(name) or self._key_from_file(name)
             if value:
                 return value
         return None
 
     def api_key_source(self, vendor: str) -> str | None:
-        """Name of the env var that supplies the key (never the value)."""
+        """Name of the env var or key file that supplies the key (never the value)."""
         for name in self.key_envs.get(vendor, []):
             if os.environ.get(name):
                 return name
+            if self._key_from_file(name):
+                return f"keys/{name}"
         return None
 
     def base_url(self, vendor: str) -> str:

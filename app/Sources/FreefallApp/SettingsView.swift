@@ -218,7 +218,7 @@ struct SettingsView: View {
                     keyDraft = KeychainDraft()
                 }
                 if KeychainStore.has(account: keyAccount) && !keyDraft.replacing {
-                    LabeledContent("Saved in Keychain") {
+                    LabeledContent("Saved in keys/\(keyAccount)") {
                         Button("Replace") { keyDraft.beginReplacement() }
                     }
                 } else {
@@ -232,7 +232,7 @@ struct SettingsView: View {
                     }
                 }
                 if keyDraft.saveFailed { Text("Could not save to Keychain. Try again.").foregroundStyle(.red) }
-                Text("Keys stay in your login Keychain. Freefall hands the selected model's key (and both Gemini and NVIDIA keys when using Gemini/NVIDIA for automatic failover, plus OpenAI for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
+                Text("Keys are saved in separate owner-only local files under keys/ (mode 0600, gitignored) with no Keychain password prompts. Freefall hands the selected model's key (and both Gemini and NVIDIA keys for automatic failover, plus OpenAI for voice) only to the brain it starts on this Mac: never over the network, never in logs. Saving a key or changing the model restarts that brain.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
         }
