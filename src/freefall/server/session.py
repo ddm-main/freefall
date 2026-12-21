@@ -995,8 +995,15 @@ class Session:
         sink = WireSink(self, scripted=planning and scripted(provider or cfg.provider))
         sink.held.keys = list(self.state.get("held", []))
         guide = self.mode == "guide"
+        provider_obj = model
+        if provider_obj is None and planning:
+            spec = provider or cfg.provider
+            from ..providers import failover
+
+            if split_spec(spec)[0] in ("gemini", "nvidia") and failover.is_pair_available(cfg):
+                provider_obj = failover.FailoverProvider(cfg)
         b = SessionBrain(
-            provider=model or get_provider(provider or cfg.provider, cfg),
+            provider=provider_obj or get_provider(provider or cfg.provider, cfg),
             decider=decision,
             ring=self.ring,
             executor=sink,

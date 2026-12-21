@@ -30,6 +30,7 @@ extension AppState {
                 ?? ModelChoice.preselectedModel(provider: provider)
         }
         brainSettingsChanged()
+        recordStatus()
     }
 
     /// What the popover offers while the selected model cannot do real work
@@ -65,6 +66,7 @@ extension AppState {
             model = ModelChoice.preselectedModel(provider: name)
         }
         brainSettingsChanged()
+        recordStatus()
     }
 
     /// Look for the Codex CLI and ask it whether it is signed in. Runs only

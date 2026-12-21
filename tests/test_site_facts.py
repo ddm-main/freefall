@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "scripts" / "public" / "site"
 if not SITE.is_dir():
     SITE = ROOT / "docs"
-REPO_URL = r"(?:\{\{REPO_URL\}\}|https://github\.com/[\w.-]+/[\w.-]+)"
+REPO_URL = r"(?:\{\{REPO_URL\}\}|https://github\.com/(?:<owner>/[\w<>-]+|[\w.-]+/[\w.-]+))"
 
 # The vendor app's name in page paths, split so the public export's renames leave it as is.
 VENDOR = "sky" + "dive"

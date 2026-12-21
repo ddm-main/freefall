@@ -294,8 +294,19 @@ async def serve(host, port, cfg):
         else:
             control = await asyncio.start_unix_server(hub.control, path)
         async with control:
+            from ..providers import failover
+
+            daily_task = (
+                asyncio.create_task(failover.daily_loop(cfg))
+                if failover.is_pair_available(cfg)
+                else None
+            )
             try:
                 await asyncio.Future()
             finally:
+                if daily_task is not None:
+                    daily_task.cancel()
+                    with __import__("contextlib").suppress(asyncio.CancelledError):
+                        await daily_task
                 # Before the control server closes: it would wait for them.
                 await hub.cancel_control()

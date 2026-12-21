@@ -683,7 +683,9 @@ final class AppState: ObservableObject {
     /// of that process only: the selected provider's, the Live model's, and
     /// OpenAI's (speech-to-text, safety checker). Read only for our own brain.
     var keyAccountsForBrain: [String] {
-        BrainLaunch.brainKeyAccounts(provider: provider, liveProvider: LiveProviders.forApp(liveProvider))
+        let failover: [String] = (provider == "Gemini" || provider == "NVIDIA") ? ["GEMINI_API_KEY", "NVIDIA_API_KEY"] : []
+        return BrainLaunch.brainKeyAccounts(provider: provider, liveProvider: LiveProviders.forApp(liveProvider),
+                                            extraAccounts: failover)
     }
 
     /// What to say when the app uses a brain it did not start.
