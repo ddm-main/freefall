@@ -26,8 +26,8 @@
     <!-- Apps and features: links. No Modify button (there is one feature):
          WixUI_Minimal below sets ARPNOMODIFY itself, and setting it here too
          fails the build (WIX0091, duplicate property). -->
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/&lt;owner&gt;/&lt;repo&gt;" />
-    <Property Id="ARPHELPLINK" Value="https://github.com/&lt;owner&gt;/&lt;repo&gt;/issues" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/ddm-main/FreeFall" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/ddm-main/FreeFall/issues" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Freefall" />
