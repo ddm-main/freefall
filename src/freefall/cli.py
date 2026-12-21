@@ -25,7 +25,7 @@ DEFAULT_PING_MODELS = {
     "gemini": "gemini:gemini-3.1-flash-lite",
     "openrouter": "openrouter:google/gemini-3.1-flash-lite",
     "deepseek": "deepseek:deepseek-flash",
-    "nvidia": "nvidia:meta/llama-3.2-11b-vision-instruct",
+    "nvidia": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
 }
 
 

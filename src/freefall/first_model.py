@@ -47,7 +47,7 @@ STATIC_DEFAULTS = (
     ("anthropic", "claude-haiku-5-5"),
     ("gemini", "gemini-3.1-flash-lite"),
     ("deepseek", "deepseek-flash"),
-    ("nvidia", "meta/llama-3.2-11b-vision-instruct"),
+    ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
 )
 
 # Ollama names that take images. Kept in step with ModelChoice.visionHints.

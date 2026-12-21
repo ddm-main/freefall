@@ -17,7 +17,7 @@ from freefall.providers.base import ProviderError
 from freefall.types import Message
 
 PRIMARY = "gemini:gemini-3.1-flash-lite"
-SECONDARY = "nvidia:meta/llama-3.2-11b-vision-instruct"
+SECONDARY = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 
 class FakeStreamProvider:

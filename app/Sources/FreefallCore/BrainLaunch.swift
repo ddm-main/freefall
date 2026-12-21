@@ -52,7 +52,7 @@ public enum BrainLaunch {
         Provider(name: "DeepSeek", vendor: "deepseek", keyAccount: "DEEPSEEK_API_KEY",
                  defaultModel: "deepseek-flash", keyHint: "platform.deepseek.com/api_keys"),
         Provider(name: "NVIDIA", vendor: "nvidia", keyAccount: "NVIDIA_API_KEY",
-                 defaultModel: "meta/llama-3.2-11b-vision-instruct", keyHint: "build.nvidia.com/settings/api-keys"),
+                 defaultModel: "nvidia/nemotron-3.5-super-vl-120b-a12b", keyHint: "build.nvidia.com/settings/api-keys"),
         Provider(name: "Local", vendor: "ollama", keyAccount: nil,
                  defaultModel: "qwen3-vl:4b-instruct", keyHint: "Runs on this Mac with Ollama, no key needed"),
         Provider(name: ChatGPTPlan.providerName, vendor: "chatgpt", keyAccount: nil,

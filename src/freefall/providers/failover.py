@@ -28,14 +28,14 @@ from ..types import Frame, Message, ToolSpec
 from .base import ProviderError, StreamTiming
 
 PRIMARY_DEFAULT = "gemini:gemini-3.1-flash-lite"
-SECONDARY_DEFAULT = "nvidia:meta/llama-3.2-11b-vision-instruct"
+SECONDARY_DEFAULT = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
 DAILY_INTERVAL_S = 24 * 3600
 HOURLY_TICK_S = 3600
 BENCH_TIMEOUT_S = 25.0
 PROBE_TIMEOUT_S = 15.0
 STATE_PATH = Path.home() / ".freefall" / "failover_state.json"
 
-FAILOVER_HTTP_STATUS = frozenset({401, 402, 403, 404, 429, 500, 502, 503, 504})
+FAILOVER_HTTP_STATUS = frozenset({401, 402, 403, 404, 410, 429, 500, 502, 503, 504})
 _QUOTA_WORDS = ("quota", "rate limit", "rate_limit", "resource_exhausted", "too many requests", "billing", "credit")
 _AUTH_WORDS = ("api key", "api_key", "unauthorized", "permission denied", "invalid key")
 _COORD_PAIR = re.compile(r"\(?\s*(\d{1,4})\s*,\s*(\d{1,4})\s*\)?")

@@ -13,7 +13,7 @@ import Testing
         #expect(BrainLaunch.keyAccounts == ["OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
                                             "DEEPSEEK_API_KEY", "NVIDIA_API_KEY"])
         #expect(BrainLaunch.spec(provider: "DeepSeek", model: "") == "deepseek:deepseek-flash")
-        #expect(BrainLaunch.spec(provider: "NVIDIA", model: "") == "nvidia:meta/llama-3.2-11b-vision-instruct")
+        #expect(BrainLaunch.spec(provider: "NVIDIA", model: "") == "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b")
         #expect(BrainLaunch.provider(named: "Demo").keyAccount == nil)
     }
 
