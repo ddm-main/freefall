@@ -1,0 +1,315 @@
+# On a v* tag: build the downloads whose build scripts are in the tree, then
+# a DRAFT release with them, SHA256SUMS, an SBOM and build provenance
+# attestations. Never publishes: a maintainer reads the draft and publishes it.
+#   Freefall-macOS.dmg              scripts/build_dmg.sh, checked by scripts/check_dmg.sh
+#   Freefall-linux-x86_64.AppImage  clients/linux/packaging/build-appimage.sh
+#   Freefall-windows-x64.msi        clients/windows/packaging/build-msi.ps1 (bundles the
+#                                   pinned python.org embeddable Python, signed by the PSF)
+# The DMG is ad-hoc signed and not notarized until five secrets exist in the
+# `release` environment: MACOS_CERT_P12 (base64 of the Developer ID
+# Application .p12), MACOS_CERT_PASSWORD, NOTARY_KEY (the App Store Connect
+# .p8 text), NOTARY_KEY_ID and NOTARY_ISSUER. With all five, the app and the
+# DMG are signed with the hardened runtime, notarized and stapled. Some but not
+# all of them fails the job. MACOS_SIGN_ID is optional: without it the
+# identity is the one Developer ID Application certificate in the .p12.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.98.1"
+
+jobs:
+  # A tag must name the version the tree says (pyproject.toml, which
+  # tests/test_version.py ties to every other copy). Otherwise the MSI takes
+  # the tag's version while the app and the brain report the old one, and the
+  # Mac updater keeps offering the release it is already running.
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The tag is v<pyproject.toml version>
+        run: |
+          want="v$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          if [ "$GITHUB_REF_NAME" != "$want" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match pyproject.toml ($want): bump the version files before tagging"
+            exit 1
+          fi
+
+  dmg:
+    name: dmg
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 90
+    # The signing and notary secrets live in this environment only (Settings,
+    # Environments, release), so no other job or workflow can read them.
+    environment: release
+    env:
+      HAS_SIGNING: ${{ secrets.MACOS_CERT_P12 != '' && secrets.MACOS_CERT_PASSWORD != '' }}
+      HAS_NOTARY: ${{ secrets.NOTARY_KEY != '' && secrets.NOTARY_KEY_ID != '' && secrets.NOTARY_ISSUER != '' }}
+    steps:
+      # A half-configured environment would ship a build that is signed but
+      # blocked by Gatekeeper, or quietly unsigned: refuse it instead.
+      - name: Signing secrets are all set or all absent
+        env:
+          SET_CERT_P12: ${{ secrets.MACOS_CERT_P12 != '' }}
+          SET_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD != '' }}
+          SET_NOTARY_KEY: ${{ secrets.NOTARY_KEY != '' }}
+          SET_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID != '' }}
+          SET_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER != '' }}
+        run: |
+          set=""; missing=""
+          for name in CERT_P12 CERT_PASSWORD NOTARY_KEY NOTARY_KEY_ID NOTARY_ISSUER; do
+            secret="$name"
+            case "$name" in CERT_*) secret="MACOS_$name" ;; esac
+            if [ "$(printenv "SET_$name")" = true ]; then set="$set $secret"; else missing="$missing $secret"; fi
+          done
+          if [ -z "$set" ]; then
+            echo "::notice::no signing secrets in the release environment: the DMG is ad-hoc signed and not notarized"
+          elif [ -n "$missing" ]; then
+            echo "::error::signing secrets are only partly set. Missing:$missing. Set all five or none."
+            exit 1
+          else
+            echo "signing and notary secrets: all five set"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Is the DMG build in this tree?
+        id: has
+        run: |
+          if [ -x scripts/build_dmg.sh ]; then echo "dmg=true" >> "$GITHUB_OUTPUT"
+          else echo "dmg=false" >> "$GITHUB_OUTPUT"; echo "::notice::no scripts/build_dmg.sh: no DMG in this release"; fi
+      - name: Signing certificate into a temporary keychain
+        if: steps.has.outputs.dmg == 'true' && env.HAS_SIGNING == 'true'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          SIGN_ID: ${{ secrets.MACOS_SIGN_ID }}
+        run: |
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpw="$(uuidgen)"
+          printf '%s' "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" login.keychain-db
+          rm -f "$RUNNER_TEMP/cert.p12"
+          # The identity: MACOS_SIGN_ID when set, else the one Developer ID
+          # Application certificate the .p12 holds (its name is not a secret).
+          if [ -z "$SIGN_ID" ]; then
+            SIGN_ID="$(security find-identity -p codesigning "$kc" \
+              | sed -n 's/^ *[0-9][0-9]*) [0-9A-F]* "\(Developer ID Application: .*\)"$/\1/p' | sort -u)"
+            n="$(printf '%s' "$SIGN_ID" | grep -c . || true)"
+            if [ "$n" != 1 ]; then
+              echo "::error::MACOS_CERT_P12 holds $n Developer ID Application identities, expected 1 (or set MACOS_SIGN_ID)"
+              exit 1
+            fi
+          fi
+          echo "signing as: $SIGN_ID"
+          echo "FREEFALL_SIGN_ID=$SIGN_ID" >> "$GITHUB_ENV"
+      - name: Notary key file
+        if: steps.has.outputs.dmg == 'true' && env.HAS_SIGNING == 'true' && env.HAS_NOTARY == 'true'
+        env:
+          NOTARY_KEY: ${{ secrets.NOTARY_KEY }}
+        run: |
+          umask 077
+          printf '%s\n' "$NOTARY_KEY" > "$RUNNER_TEMP/notary.p8"
+          echo "FREEFALL_NOTARY_KEY=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
+      - name: Build Freefall.dmg (ad-hoc unless signing secrets exist)
+        if: steps.has.outputs.dmg == 'true'
+        # FREEFALL_SIGN_ID comes from the keychain step, which runs only with the
+        # signing secrets; without it build_dmg.sh signs ad hoc.
+        env:
+          FREEFALL_NOTARY_KEY_ID: ${{ env.HAS_NOTARY == 'true' && secrets.NOTARY_KEY_ID || '' }}
+          FREEFALL_NOTARY_ISSUER: ${{ env.HAS_NOTARY == 'true' && secrets.NOTARY_ISSUER || '' }}
+        run: scripts/build_dmg.sh
+      - name: Mount it and prove the app runs its bundled brain
+        if: steps.has.outputs.dmg == 'true'
+        run: scripts/check_dmg.sh
+      - name: Release name
+        if: steps.has.outputs.dmg == 'true'
+        run: |
+          mkdir -p out
+          cp dist/Freefall.dmg out/Freefall-macOS.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: steps.has.outputs.dmg == 'true'
+        with:
+          name: release-dmg
+          path: out/Freefall-macOS.dmg
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove the keychain and key
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/notary.p8"
+          if [ -f "$RUNNER_TEMP/signing.keychain-db" ]; then security delete-keychain "$RUNNER_TEMP/signing.keychain-db"; fi
+
+  appimage:
+    name: appimage
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Is the AppImage build in this tree?
+        id: has
+        run: |
+          if [ -x clients/linux/packaging/build-appimage.sh ]; then echo "appimage=true" >> "$GITHUB_OUTPUT"
+          else echo "appimage=false" >> "$GITHUB_OUTPUT"; echo "::notice::no AppImage build script: no AppImage in this release"; fi
+      - name: System packages (PipeWire headers, clang)
+        if: steps.has.outputs.appimage == 'true'
+        run: |
+          # Nothing comes from the runner's preinstalled packages.microsoft.com
+          # source; drop it so an outage there cannot fail apt-get update.
+          { grep -rls 'packages\.microsoft\.com' /etc/apt/sources.list.d || true; } | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpipewire-0.3-dev clang file
+      - name: Rust toolchain (pinned)
+        if: steps.has.outputs.appimage == 'true'
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Build the AppImage
+        if: steps.has.outputs.appimage == 'true'
+        run: |
+          clients/linux/packaging/build-appimage.sh
+          mkdir -p out
+          cp .scratch/appimage/Freefall-x86_64.AppImage out/Freefall-linux-x86_64.AppImage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        if: steps.has.outputs.appimage == 'true'
+        with:
+          name: release-appimage
+          path: out/Freefall-linux-x86_64.AppImage
+          if-no-files-found: error
+          retention-days: 7
+
+  msi:
+    name: msi
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Rust toolchain (pinned)
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Build the MSI
+        shell: pwsh
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ($env:TAG -notmatch '^v(\d+\.\d+\.\d+)') { throw "tag $env:TAG is not vMAJOR.MINOR.PATCH" }
+          $version = $Matches[1]
+          clients/windows/packaging/build-msi.ps1 -HostPython python -Version $version
+          # What the package ships: launchers, Start menu entry, PATH, setup
+          # pages (the v0.2.0 MSI had none of the first or the last two).
+          python -I scripts/ci/check_msi.py tables "clients/windows/packaging/out/Freefall-$version-x64.msi"
+          if ($LASTEXITCODE -ne 0) { throw "the MSI is incomplete (see above)" }
+          # Install it on this runner, check what a user sees, and remove it.
+          clients/windows/packaging/check-msi.ps1 -Msi "clients/windows/packaging/out/Freefall-$version-x64.msi" -Version $version
+          New-Item -ItemType Directory -Force -Path out | Out-Null
+          Copy-Item "clients/windows/packaging/out/Freefall-$version-x64.msi" out/Freefall-windows-x64.msi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: release-msi
+          path: out/Freefall-windows-x64.msi
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: draft-release
+    needs: [version, dmg, appimage, msi]
+    if: ${{ !cancelled() && !failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write       # the draft release
+      id-token: write       # provenance signing
+      attestations: write   # provenance storage
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      # Release files live in dist/ only. The repo's own assets/ folder (README
+      # images) never goes near a release.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Homebrew cask with this version and the DMG's SHA-256 (when the cask is in the tree)
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir -p dist
+          if [ -f packaging/homebrew/freefall.rb ] && [ -f dist/Freefall-macOS.dmg ]; then
+            sum="$(sha256sum dist/Freefall-macOS.dmg | cut -d' ' -f1)"
+            python3 scripts/ci/fill_cask.py packaging/homebrew/freefall.rb "${TAG#v}" "$sum" dist/freefall.rb
+            echo "Homebrew cask: freefall.rb, version ${TAG#v}, sha256 $sum (copy it to the tap)" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::no packaging/homebrew/freefall.rb or no DMG: no cask in this release"
+          fi
+      - name: SBOM (SPDX, from the dependency graph)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/dependency-graph/sbom" --jq .sbom > dist/freefall-sbom.spdx.json
+      - name: SHA256SUMS
+        working-directory: dist
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS SHA256SUMS
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      # Fails on any file that is not an installer, the cask, the SBOM or
+      # SHA256SUMS, and when SHA256SUMS does not match the files exactly.
+      - name: Only release files in dist/
+        run: python3 scripts/ci/release_files.py dist
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Draft release (never published here)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        # Uploads only into a draft: a release that is already published is never changed.
+        # The notes are docs/release-notes/<tag>.md when the tree has it (written
+        # for the release), else GitHub's generated list of merged pull requests.
+        run: |
+          notes="docs/release-notes/$TAG.md"
+          if [ -f "$notes" ]; then how=(--notes-file "$notes"); else how=(--generate-notes); fi
+          d=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$d" in
+            true)
+              gh release upload "$TAG" dist/* --clobber
+              if [ -f "$notes" ]; then gh release edit "$TAG" --notes-file "$notes"; fi
+              ;;
+            none) gh release create "$TAG" dist/* --draft --verify-tag "${how[@]}" --title "Freefall $TAG" ;;
+            *) echo "::error::$TAG is already published; not uploading"; exit 1 ;;
+          esac

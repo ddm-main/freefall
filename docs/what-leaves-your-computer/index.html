@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What leaves your computer with Freefall: frames, audio, accessibility text</title>
+<meta name="description" content="Exactly what Freefall sends, and to which model: screen frames, voice audio and accessibility text, per role and per provider (OpenAI, Anthropic, Gemini, OpenRouter, local). No telemetry.">
+<link rel="canonical" href="https://<owner>.github.io/<repo>/what-leaves-your-computer/">
+<meta name="robots" content="index, follow">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Freefall">
+<meta property="og:title" content="What leaves your computer with Freefall">
+<meta property="og:description" content="Frames, audio and accessibility text, per provider. Nothing else, and no telemetry.">
+<meta property="og:url" content="https://<owner>.github.io/<repo>/what-leaves-your-computer/">
+<meta property="og:image" content="https://<owner>.github.io/<repo>/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="article:modified_time" content="2026-12-15">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://<owner>.github.io/<repo>/og.png">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "What leaves your computer with Freefall",
+      "description": "What Freefall sends, and to which model: screen frames, voice audio and accessibility text, per role and per provider. No telemetry.",
+      "url": "https://<owner>.github.io/<repo>/what-leaves-your-computer/",
+      "datePublished": "2026-12-15",
+      "dateModified": "2026-12-15",
+      "image": "https://<owner>.github.io/<repo>/og.png",
+      "publisher": { "@type": "Organization", "name": "Freefall", "url": "https://<owner>.github.io/<repo>/" },
+      "about": { "@id": "https://<owner>.github.io/<repo>/#app" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Does Freefall have telemetry?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. Freefall sends nothing to its authors. Timing logs stay on your Mac. Data goes only to the model providers you configure." } },
+        { "@type": "Question", "name": "Can Freefall run with nothing leaving my Mac?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes: use a local planner model, the offline local decision model, type your requests instead of speaking, and leave Live mode off. Voice is transcribed by a speech-to-text provider, OpenAI by default." } },
+        { "@type": "Question", "name": "Where are my API keys stored?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The app keeps keys in your login Keychain and passes them only to the local brain process it starts. Keys go to the provider they belong to as the request's authorization, and are never written to files or logs." } }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="../" aria-label="Freefall home">
+      <img class="light" src="../assets/freefall-logo-light.png" alt="Freefall" width="107" height="24">
+      <img class="dark" src="../assets/freefall-logo-dark.png" alt="Freefall" width="107" height="24">
+    </a>
+    <nav aria-label="Main">
+      <a href="../freefall-vs-openai-skydive/">Vs OpenAI Skydive</a>
+      <a href="../best-openai-skydive-alternatives/">Alternatives</a>
+      <a href="./" aria-current="page">Privacy</a>
+      <a class="nav-gh" href="https://github.com/<owner>/<repo>">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<article class="wrap">
+  <h1>What leaves your computer</h1>
+  <p class="dateline">Updated 15 Dec 2026. Describes the code on the main branch on that date.</p>
+
+  <div class="verdict">
+    <strong>Short answer</strong>
+    <p>Freefall sends three kinds of data, and only to the model providers you pick: <b>screen frames</b>, <b>your voice</b> while you talk to it, and <b>accessibility text</b> (button and field names) of the app it works in. There is no telemetry: nothing goes to Freefall's authors, and timing logs stay on your Mac. With a local planner, the offline decision model and typed requests, nothing leaves your machine (<a href="#local">how</a>).</p>
+  </div>
+
+  <h2>The three kinds of data</h2>
+
+  <h3>Screen frames</h3>
+  <p>JPEG images of the screen, downscaled (long edge at most 1280 px) and timestamped. The app streams them to the brain on your Mac while it is connected (up to 4 a second while the screen changes, at least one a second otherwise); the brain passes the newest one to a model once per planning turn, and to the Live model about once a second while you talk. Which area depends on the capture setting (Settings &gt; Privacy):</p>
+  <ul>
+    <li><b>Whole screen</b> (the default): every window on the display you are using, minus Freefall's own windows unless you allow the model to see them. The first time it runs, one screen says so before any frame is sent: &ldquo;Freefall sends your screen, your voice and the text of the app you are using to &lt;provider&gt;, while it is running.&rdquo; You accept it once. While connected, the menu bar shows what goes where (&ldquo;Screen &rarr; OpenAI&rdquo; while it works, &ldquo;Shared with OpenAI when you ask&rdquo; while idle).</li>
+    <li><b>Private mode</b> (the app setting, or <code>--target-app NAME --capture app</code> on the headless client): only that app's windows are captured, everything else is black or cropped away. If the app has no window on screen, nothing is captured; it never falls back to the whole display.</li>
+  </ul>
+  <p>From the command line you can also hide any app from capture with <code>--exclude-app &lt;bundle id&gt;</code>.</p>
+
+  <h3>Audio</h3>
+  <p>In the app, the microphone is open only while you hold the talk shortcut (Control+Space by default). The clip goes to a speech-to-text provider, by default OpenAI (<code>gpt-4o-mini-transcribe</code>); Gemini or any OpenAI-compatible transcription server can be set instead. In Live mode (a preview, off by default) the Live model hears you continuously while Live is on.</p>
+
+  <h3>Accessibility text</h3>
+  <p>When a target app is set, Freefall reads that app's accessibility tree into a numbered list of on-screen elements (role, name, a short value, position) so the model can press a button by number instead of guessing pixels. Only that app's process is read, password fields are never listed, and elements outside the captured frame are dropped, so nothing the screenshot does not show reaches a model this way. In Live mode, the <code>find</code> tool reads the target app (or, with no target, the frontmost app) to match the thing you described.</p>
+
+  <h2>Per role</h2>
+  <p>Freefall uses up to six model roles. Each one is a separate setting, so each can be a different provider or a local model.</p>
+  <div class="table">
+  <table>
+    <thead><tr><th>Role</th><th>Default</th><th>Screen frames</th><th>Audio</th><th>Accessibility text</th></tr></thead>
+    <tbody>
+      <tr><th>Planner</th><td>OpenRouter, Gemini Flash Lite</td><td>Yes</td><td>No (gets the transcript text)</td><td>Yes, with a target app</td></tr>
+      <tr><th>Decision model</th><td>OpenAI Decisions</td><td>Yes, the current frame</td><td>No</td><td>In Live mode, candidate element names for <code>find</code></td></tr>
+      <tr><th>Speech to text</th><td>OpenAI transcription</td><td>No</td><td>Yes, while you talk</td><td>No</td></tr>
+      <tr><th>Live model (preview, off by default)</th><td>Gemini Live</td><td>Yes, about one per second while you talk</td><td>Yes, while Live is on</td><td>The name of the element <code>find</code> matched</td></tr>
+      <tr><th>Grounder (Live <code>find</code> fallback)</th><td>Gemini Computer Use</td><td>Yes, when the accessibility list has no match</td><td>No</td><td>No</td></tr>
+      <tr><th>Pointer lane (optional, off by default)</th><td>Your own Dexter server</td><td>Yes, Private mode only (one app)</td><td>No</td><td>No</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="muted small">The decision model can be set to <code>local</code>, offline heuristics that send nothing. The grounder can be turned off so <code>find</code> uses accessibility only.</p>
+
+  <h2>Per provider</h2>
+  <div class="table">
+  <table>
+    <thead><tr><th>Provider</th><th>Gets data when you use it as</th><th>Screen frames</th><th>Audio</th><th>Accessibility text</th></tr></thead>
+    <tbody>
+      <tr><th>OpenAI</th><td>Planner, decision model, speech to text (default), Realtime live model</td><td>Yes</td><td>Yes, for speech to text or Realtime</td><td>Yes, as planner</td></tr>
+      <tr><th>Anthropic</th><td>Planner</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+      <tr><th>Google Gemini</th><td>Planner, Gemini Live, Computer Use grounder, speech to text</td><td>Yes</td><td>Yes, for Live or speech to text</td><td>Yes, as planner</td></tr>
+      <tr><th>OpenRouter</th><td>Planner (default route), decision model</td><td>Yes</td><td>No</td><td>Yes, as planner</td></tr>
+      <tr><th>TypeSafe (Jev)</th><td>Decision model, only if you pick it</td><td>Yes, the current frame</td><td>No</td><td>No</td></tr>
+      <tr><th>Local: Ollama, LM Studio, vLLM</th><td>Planner</td><td colspan="3">Stays on your machine</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>What never leaves</h2>
+  <ul>
+    <li><b>Telemetry.</b> There is none. Timing logs are written locally under <code>runs/</code>.</li>
+    <li><b>Your API keys,</b> except to the provider they belong to. The app stores them in your login Keychain and hands them only to the local brain process it starts. They are never written to files or logs, and provider errors that echo a key back are scrubbed.</li>
+    <li><b>Password field values.</b> They are never read from the accessibility tree.</li>
+  </ul>
+
+  <h2 id="local">Keep everything on your Mac</h2>
+  <ol>
+    <li>Pick a local planner (<code>ollama:&lt;model&gt;</code>, <code>lmstudio:&lt;model&gt;</code> or <code>vllm:&lt;model&gt;</code>).</li>
+    <li>Set the decision model to <code>local</code>.</li>
+    <li>Type your requests instead of speaking, and leave Live mode off.</li>
+  </ol>
+
+  <section class="faq">
+  <h2>FAQ</h2>
+  <h3>Does Freefall have telemetry?</h3>
+  <p>No. Freefall sends nothing to its authors. Timing logs stay on your Mac. Data goes only to the model providers you configure.</p>
+  <h3>Can Freefall run with nothing leaving my Mac?</h3>
+  <p>Yes: use a local planner model, the offline <code>local</code> decision model, type your requests instead of speaking, and leave Live mode off. Voice is transcribed by a speech-to-text provider, OpenAI by default.</p>
+  <h3>Where are my API keys stored?</h3>
+  <p>The app keeps keys in your login Keychain and passes them only to the local brain process it starts. Keys go to the provider they belong to as the request's authorization, and are never written to files or logs.</p>
+  </section>
+
+  <p>Read the code: <a href="https://github.com/<owner>/<repo>">Freefall on GitHub</a>. If something here does not match it, please open an issue.</p>
+</article>
+</main>
+
+<footer>
+  <nav class="wrap guides" aria-label="Guides"><a href="../best-openai-skydive-alternatives/">Best OpenAI Skydive alternatives</a> · <a href="../freefall-vs-openai-skydive/">Freefall vs OpenAI Skydive</a> · <a href="../freefall-vs-opensky/">Freefall vs Opensky</a> · <a href="../openai-skydive-alternative-windows/">For Windows</a> · <a href="../openai-skydive-alternative-linux/">For Linux</a> · <a href="../openai-skydive-alternative-france-eu/">France and the EU</a> · <a href="../what-leaves-your-computer/">What leaves your computer</a></nav>
+  <div class="wrap">
+    <span>Freefall is open source under the MIT license. Not affiliated with OpenAI, Anthropic or Google.</span>
+    <span><a href="https://github.com/<owner>/<repo>">GitHub</a> · <a href="../llms.txt">llms.txt</a> · <a href="../sitemap.xml">Sitemap</a></span>
+  </div>
+</footer>
+</body>
+</html>
