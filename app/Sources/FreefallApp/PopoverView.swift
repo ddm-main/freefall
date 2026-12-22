@@ -152,6 +152,17 @@ struct PopoverView: View {
                 Text(statusText.0).font(T.caption).foregroundStyle(P.ink2)
             }
             .accessibilityElement(children: .combine)
+            if state.status == .connected || state.status == .connecting || state.brain.running {
+                Button("Stop") { state.disconnect() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .help("Stop tasks, disconnect, and stop the local brain")
+            } else {
+                Button("Start") { state.connect() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .help("Start the brain and connect")
+            }
             Button(action: openSettings) {
                 Image(systemName: "gearshape").font(.system(size: 13)).foregroundStyle(P.ink2).frame(width: 24, height: 24)
             }
@@ -191,16 +202,18 @@ struct PopoverView: View {
     /// The talk shortcut, in words, right under the field (users asked for a
     /// shortcut that already existed), plus the instant commands.
     var talkHint: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Text("Hold").font(T.caption).foregroundStyle(P.ink2)
             Keycap(text: state.companion.talk.display)
-            Text("to talk from any app").font(T.caption).foregroundStyle(P.ink2)
+            Text("talk").font(T.caption).foregroundStyle(P.ink2)
+            Text("·").font(T.caption).foregroundStyle(P.ink3)
+            Keycap(text: "Esc×2")
+            Text("stop").font(T.caption).foregroundStyle(P.ink2)
             Spacer(minLength: 4)
-            Text("Instant: \u{201C}scroll down\u{201D}").font(T.caption).foregroundStyle(P.ink3).lineLimit(1)
-                .help("Instant commands need no model: " + Freefall.instantExamples.joined(separator: ", "))
+            Keycap(text: state.companion.open?.display ?? "⇧⌘Space")
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Talk shortcut: hold \(state.companion.talk.words), from any app")
+        .accessibilityLabel("Hold \(state.companion.talk.words) to talk, press Escape twice to stop")
     }
 
     /// Under the talk hint: the shortcut was changed for this Mac, or the
@@ -358,11 +371,19 @@ struct PopoverView: View {
     }
 
     var footer: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button("History", action: openHistory).buttonStyle(LinkButton())
             Button("Settings", action: openSettings).buttonStyle(LinkButton())
             Spacer()
-            Button("Quit") { NSApp.terminate(nil) }.buttonStyle(LinkButton())
+            Button(role: .destructive) {
+                state.disconnect()
+                NSApp.terminate(nil)
+            } label: {
+                Label("Quit Freefall", systemImage: "power")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("Stop the brain and quit Freefall (⌘Q)")
         }
     }
 

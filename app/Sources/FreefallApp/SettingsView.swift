@@ -449,8 +449,20 @@ struct SettingsView: View {
                 launchNote = state.loginItem.note
             }))
             if let launchNote { Text(launchNote).font(T.callout).foregroundStyle(P.ink2) }
+            Toggle("Connect automatically when Freefall opens", isOn: $state.autoConnectOnLaunch)
+            Text("Off by default: Freefall stays idle until you click Start, hold the talk shortcut, or send a command.")
+                .font(T.callout).foregroundStyle(P.ink2)
             Text("Remote update checks are disabled in this build.")
                 .font(T.callout).foregroundStyle(P.ink2)
+            HStack {
+                Spacer()
+                Button(role: .destructive) {
+                    state.disconnect()
+                    NSApp.terminate(nil)
+                } label: {
+                    Label("Quit Freefall", systemImage: "power")
+                }
+            }
         }
         .onAppear {
             launchAtLogin = state.loginItem.isOn

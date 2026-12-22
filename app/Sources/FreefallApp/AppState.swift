@@ -234,6 +234,9 @@ final class AppState: ObservableObject {
     var showDisclosure: () -> Void = {}
 
     @Published var autoStartBrain: Bool { didSet { defaults.set(autoStartBrain, forKey: "autoStartBrain") } }
+    /// Off by default: do not launch the brain or capture screen until the user
+    /// clicks Start, presses the talk shortcut, or sends a command.
+    @Published var autoConnectOnLaunch: Bool { didSet { defaults.set(autoConnectOnLaunch, forKey: "autoConnectOnLaunch") } }
     /// Settings > Startup: check GitHub for a signed newer release once a day.
     /// Off by default: until it is on, or the user clicks "Check for Updates...",
     /// Freefall makes no update request. It only tells; it never downloads by itself.
@@ -495,7 +498,7 @@ final class AppState: ObservableObject {
         confirmRisky = d.object(forKey: "confirmRisky") as? Bool ?? true
         let storedCountdown = d.object(forKey: "countdown") as? Int ?? 3
         countdown = min(10, max(1, storedCountdown))
-        showBuddy = d.object(forKey: "showBuddy") as? Bool ?? true
+        showBuddy = d.object(forKey: "showBuddy") as? Bool ?? false
         followCursor = d.object(forKey: "followCursor") as? Bool ?? true
         speed = d.object(forKey: "speed") as? Double ?? 0.5
         letModelSeeFreefall = d.bool(forKey: "seeFreefall")
@@ -509,6 +512,7 @@ final class AppState: ObservableObject {
         speechModel = LocalSpeechModel.named(d.string(forKey: "speechModel"))?.id ?? ""
         liveProvider = LiveProviders.forApp(d.string(forKey: "liveProvider"))
         autoStartBrain = d.object(forKey: "autoStartBrain") as? Bool ?? true
+        autoConnectOnLaunch = d.object(forKey: "autoConnectOnLaunch") as? Bool ?? false
         updateDaily = false  // remote update checks are disabled in this build
         voiceLocal = d.bool(forKey: "voiceLocal")
         voiceLanguage = d.string(forKey: "voiceLanguage") ?? ""
@@ -1179,6 +1183,23 @@ final class AppState: ObservableObject {
         pendingText.removeAll()  // a request still waiting for the brain is dropped too
         session?.userStop()
         cancelFirstLook("Stopped before it finished.")
+    }
+
+    /// Fully stop: cancel tasks, close session, stop the local brain, and stay idle.
+    func disconnect() {
+        stop()
+        reconnectWork?.cancel()
+        reconnectWork = nil
+        connectionAttempt = UUID()
+        endLive(notify: true)
+        if listening { stopListening() }
+        session?.close()
+        session = nil
+        brain.stop()
+        status = .off
+        brainNote = nil
+        overlay.model.set(state: .idle)
+        overlay.model.visible = showBuddy
     }
 
     /// Ends a first look that did not finish (Stop, a mode change).

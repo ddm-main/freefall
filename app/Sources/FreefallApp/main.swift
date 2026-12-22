@@ -116,7 +116,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             state.pickFirstModel { [weak self] in
                 guard let self else { return }
                 if self.state.modelOffer != nil, self.state.chatgptSignIn == .unchecked { self.state.checkChatGPTPlan() }
-                self.state.connect()
+                if self.state.autoConnectOnLaunch { self.state.connect() }
             }
         }
     }
@@ -385,9 +385,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsWindow), keyEquivalent: ",")
         settings.target = self
         m.addItem(settings)
+        if state.status == .connected || state.status == .connecting || state.brain.running {
+            let stop = NSMenuItem(title: "Stop & Disconnect", action: #selector(stopEverything), keyEquivalent: "")
+            stop.target = self
+            m.addItem(stop)
+        }
         m.addItem(withTitle: "Quit Freefall", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return m
     }
+
+    @objc func stopEverything() { state.disconnect() }
 
     @objc func openSettingsWindow() { show("settings") }
 
