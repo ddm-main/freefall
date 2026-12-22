@@ -453,7 +453,7 @@ class Brain:
         self._moving_back = False  # the let-go move back is out and has not finished
         self.decider = decider
         self.ring = ring
-        self.space = coordinate_space(provider, (config or BrainConfig()).coordinate_space)
+        self._space_override = None
         self.executor = executor
         self.gate = gate
         self.clock = clock
@@ -643,6 +643,17 @@ class Brain:
         where = f" at {center[0]} {center[1]}" if center else ""
         self.hints.append(f"User most likely means: {answers[0].choice}{where}")
         self.print(f"target -> {answers[0].choice}{where}")
+
+    @property
+    def space(self) -> str:
+        """Dynamic coordinate space so failover between providers stays aligned."""
+        if self._space_override is not None:
+            return self._space_override
+        return coordinate_space(self.provider, self.cfg.coordinate_space)
+
+    @space.setter
+    def space(self, value: str | None) -> None:
+        self._space_override = value
 
     # ---------------------------------------------------------------- dispatch
     def refuses(self, cmd: Command) -> bool:

@@ -145,6 +145,7 @@ public final class CGEventPoster: EventPoster {
                 tag(ev, flags: e.flags)
                 deliver(ev, target)
             }
+            usleep(3000)  // let Electron/Chromium chat inputs absorb each unicode chunk in order
         case .scroll:
             guard let ev = CGEvent(scrollWheelEvent2Source: source, units: .line, wheelCount: 2, wheel1: Int32(e.dy), wheel2: Int32(e.dx), wheel3: 0) else {
                 throw PostError.createFailed("scroll")

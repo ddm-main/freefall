@@ -27,7 +27,7 @@ from ..redact import error_text
 from ..types import Frame, Message, ToolSpec
 from .base import ProviderError, StreamTiming
 
-PRIMARY_DEFAULT = "gemini:gemini-3.1-flash-lite"
+PRIMARY_DEFAULT = "gemini:gemini-3-flash-preview"
 SECONDARY_DEFAULT = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
 DAILY_INTERVAL_S = 24 * 3600
 HOURLY_TICK_S = 3600

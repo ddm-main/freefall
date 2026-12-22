@@ -16,7 +16,7 @@ from freefall.providers import failover
 from freefall.providers.base import ProviderError
 from freefall.types import Message
 
-PRIMARY = "gemini:gemini-3.1-flash-lite"
+PRIMARY = "gemini:gemini-3-flash-preview"
 SECONDARY = "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b"
 
 

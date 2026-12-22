@@ -45,7 +45,7 @@ STATIC_DEFAULTS = (
     ("openrouter", "anthropic/claude-haiku-5.5"),
     ("openai", "gpt-6-luna"),
     ("anthropic", "claude-haiku-5-5"),
-    ("gemini", "gemini-3.1-flash-lite"),
+    ("gemini", "gemini-3-flash-preview"),
     ("deepseek", "deepseek-flash"),
     ("nvidia", "nvidia/nemotron-3.5-super-vl-120b-a12b"),
 )

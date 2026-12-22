@@ -22,7 +22,7 @@ from .config import Config, ConfigError, load_config, split_spec
 DEFAULT_PING_MODELS = {
     "openai": "openai:gpt-6-luna",
     "anthropic": "anthropic:claude-haiku-5-5",
-    "gemini": "gemini:gemini-3.1-flash-lite",
+    "gemini": "gemini:gemini-3-flash-preview",
     "openrouter": "openrouter:google/gemini-3.1-flash-lite",
     "deepseek": "deepseek:deepseek-flash",
     "nvidia": "nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b",
