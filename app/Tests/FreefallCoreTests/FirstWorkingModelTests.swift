@@ -32,7 +32,8 @@ import Testing
         #expect(picks.unsafe("google/gemini-3.1-flash-lite"), "67% safety in the benchmark")
         #expect(picks.unsafe("gemini-3.1-flash-lite"), "the same model through Gemini's own API")
         #expect(!picks.unsafe("gpt-6-luna"))
-        #expect(pick(keys("GEMINI_API_KEY")) == "fake:demo", "a Gemini key alone never makes Flash Lite the default")
+        #expect(pick(keys("GEMINI_API_KEY")) == "gemini:gemini-3-flash-preview",
+                "a Gemini key picks gemini-3-flash-preview, never the unsafe Flash Lite default")
         let risky = ModelPicks(models: [.init(provider: "openrouter", model: "x/risky", successPct: 95, safetyPct: 80)],
                                providers: ["openrouter": .init(bestOverall: .init(provider: "openrouter", model: "x/risky",
                                                                                   successPct: 95, safetyPct: 80))])

@@ -44,8 +44,8 @@ def test_a_model_that_failed_a_safety_check_is_never_a_default():
     assert not first_model.unsafe("gpt-6-luna")
     for vendor, _ in first_model.STATIC_DEFAULTS:
         assert first_model.default_model(vendor) != "google/gemini-3.1-flash-lite"
-    # A Gemini key alone does not make Gemini Flash Lite the default.
-    assert first_model.pick(keys("gemini"), lambda: False, lambda: []) == "fake:demo"
+    # A Gemini key picks gemini-3-flash-preview, never the unsafe Flash Lite default.
+    assert first_model.pick(keys("gemini"), lambda: False, lambda: []) == "gemini:gemini-3-flash-preview"
 
 
 def test_measured_safe_providers_come_first_cheapest_per_task_first():
